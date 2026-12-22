@@ -1,6 +1,6 @@
 # raw capture output + logs
-raw/
-json/
+/raw/
+/json/
 *.log
 capture.log
 
@@ -15,3 +15,7 @@ __pycache__/
 # proxies / secrets
 proxies.txt
 *.env
+
+# capture bookkeeping
+.sdv-pages.lock
+*.tmp

@@ -1,24 +1,13 @@
 #!/usr/bin/env bash
-# Live NCAA baseball/softball pbp capture launcher.
+# Every game page of one finished D-I softball season -> softball/ (see README.md). Resumes from the files on disk.
 #
-#   SPORT=MBA YEAR=2025 OUT=./raw MAX=200 \
-#     NCAA_PROXY_POOL="$(cat proxies.txt)" bash scripts/run_capture.sh
+#   SEASON=2025 VENDOR=decodo_browser VENDOR_ROOT=/path/with/canary_vendors.toml bash scripts/run_capture.sh
 #
-# Watch live:  tail -f capture.log
+# PY is a Python with sportsdataverse and patchright. The last line of a finished season ends in remaining=0.
+# Several at once: SHARD=0/4, SHARD=1/4, ... share one list of games, each on its own proxy.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-
-: "${SPORT:=MBA}"
-: "${YEAR:?set YEAR, e.g. 2025}"
-: "${OUT:=./raw}"
-: "${MAX:=}"
-: "${NCAA_PROXY_POOL:?set NCAA_PROXY_POOL to a US-residential pool}"
-: "${PY:=python}"
-
+: "${SEASON:?set SEASON, e.g. 2025}" "${VENDOR:?set VENDOR, a name in canary_vendors.toml}" "${VENDOR_ROOT:?set VENDOR_ROOT}"
 export PYTHONUNBUFFERED=1 PYTHONIOENCODING=utf-8
-ARGS=(--sport "$SPORT" --year "$YEAR" --out "$OUT")
-[ -n "$MAX" ] && ARGS+=(--max "$MAX")
-
-echo "$(date -Is) START $SPORT $YEAR -> $OUT" >> capture.log
-"$PY" python/ncaa_softball_01_run.py "${ARGS[@]}" >> capture.log 2>&1
-echo "$(date -Is) EXIT=$?" >> capture.log
+exec "${PY:-python}" -m sportsdataverse.scrape.ncaa.games --sport softball --season "$SEASON" --out softball \
+  --vendor "$VENDOR" --vendor-root "$VENDOR_ROOT" --shard "${SHARD:-0/1}"

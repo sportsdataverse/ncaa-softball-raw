@@ -1,15 +1,20 @@
 # ncaa-softball-raw
 
-Raw **stats.ncaa.org** play-by-play capture for NCAA **softball** (`sport_code=WSB`)
-— the producer half of the pipeline. Discovers a season's contests, then captures
-the raw pbp HTML as idempotent, resumable gzip bundles.
+Raw **stats.ncaa.org** game pages for NCAA **Division I softball** (`WSB`), 2012 to 2026: box score, team stats,
+individual stats, situational stats, play-by-play, and the umpires where the site lists them.
 
-The **parser** lives in sdv-py
-(`sportsdataverse.baseball.college_softball.parse_college_softball_ncaa_pbp` — a
-by-reference re-export of the college-baseball parser; softball uses the identical
-per-inning `<table class="table">` layout and play grammar). This repo does not
-parse; it captures the raw tree the parser + `-data` ingest consume. Mirrors the
-`ncaa-mfb-football-raw` producer split.
+This repo only stores the pages. The capture is
+[`sportsdataverse.scrape.ncaa.games`](https://github.com/sportsdataverse/sportsdataverse-py/blob/main/sportsdataverse/scrape/ncaa/games.py)
+in sdv-py, and so is the play-by-play parser
+(`sportsdataverse.baseball.college_softball.parse_college_softball_ncaa_pbp`).
+
+| Path | What it holds |
+|---|---|
+| `softball/raw/{season}/{contest_id}.json.gz` | One game: every tab the site has for it, as HTML |
+| `softball/pages/stats.ncaa.org/season_divisions/` | The scoreboard of every day, which is where the game list comes from |
+
+A tab the site says it does not have is stored as an empty string. A canceled or postponed game has no page and no
+file. Read a game with `sportsdataverse.scrape.ncaa.bundle.read_bundle`.
 
 > **Men's baseball** lives in **`baseballr-data`** (`python/` producer). This repo
 > was split off from the former `ncaa-baseball-raw` to be softball-only.
@@ -26,9 +31,9 @@ parse; it captures the raw tree the parser + `-data` ingest consume. Mirrors the
 flowchart TB;
     subgraph A[ncaa-softball-raw];
         direction TB;
-        A0[scripts/run_capture.sh]-->A1[python/ncaa_softball_01_run.py];
-        A1[python/ncaa_softball_01_run.py]-->A2[python/ncaa_softball_raw_scrape/discover.py];
-        A2[python/ncaa_softball_raw_scrape/discover.py]-->A3[python/ncaa_softball_raw_scrape/capture.py];
+        A0[scripts/run_capture.sh]-->A1[sdv-py scrape/ncaa/games.py];
+        A1-->A2[softball/pages: daily scoreboards];
+        A2-->A3[softball/raw: one file per game];
     end;
 ```
 
@@ -42,7 +47,7 @@ file over `raw.githubusercontent.com`.
 
 | Report | What it is | Last updated |
 |---|---|---|
-| [NCAA softball raw pbp — design](docs/DESIGN.md) | explainer | 2026-07-17 |
+| [NCAA softball raw pbp — design](docs/DESIGN.md) | explainer | 2026-12-22 |
 
 <!-- END GENERATED: reports -->
 
@@ -63,39 +68,29 @@ file over `raw.githubusercontent.com`.
 ```
 ncaa-softball-raw/
 ├── docs/   # explainers, model reports and dataset docs
-├── python/   # Python pipeline stages, numbered in build order
-│   ├── ncaa_softball_raw_scrape/
-│   └── ncaa_softball_01_run.py
 ├── scripts/   # bash drivers (the daily/weekly entry points)
 │   └── run_capture.sh
-└── tests/   # test suite
-    ├── fixtures/
-    ├── test_capture.py
-    └── test_discover.py
+└── softball/   # captured pages: raw/ (games) and pages/ (scoreboards)
 ```
 
 <!-- END GENERATED: layout -->
 
 ## Status
 
-- **Capture** works (given contest_ids) — the softball pbp page shares baseball's
-  layout, so the shared capture + sdv-py parser apply unchanged.
-- **Discovery is a TODO.** `WSB` is the confirmed softball sport_code (site sport
-  dropdown), but `inst_team_list?sport_code=WSB` returns a ~23 KB shell with zero
-  `/teams/` links — softball's team-list flow differs from baseball's, so
-  `discover_season(sport_code="WSB")` currently raises. Provide contest_ids
-  directly, or resolve the WSB discovery path (scoreboard / season-division route).
+- Finished seasons only, newest first. The first run goes from 2026 back to 2012; until it is done, not every season
+  is in `softball/raw/`, and a season can be partly there.
+- Division I only. Divisions II and III and the season in progress are not captured.
+- In older seasons the site lists some final scores without a game page (18 of 230 on April 14, 2012). There is
+  nothing to capture for those.
 
 ## Run
 
 ```sh
-NCAA_PROXY_POOL="$(cat proxies.txt)" \
-  python python/ncaa_softball_01_run.py --sport WSB --year 2025 --out ./raw
+SEASON=2025 VENDOR=decodo_browser VENDOR_ROOT=/path/with/canary_vendors.toml bash scripts/run_capture.sh
 ```
 
-Transport = `sportsdataverse.mbb.mbb_ncaa_fetch.NcaaFetcher.with_browser`
-(patchright + `--headless=new` + a **US-residential** proxy pool). Hold ONE session.
-stats.ncaa.org IP-bans scrapers — run sparingly, paced, from a residential IP.
+It resumes from the files on disk, so run it again until its last line ends in `remaining=0`. stats.ncaa.org bans
+scrapers: go through a residential proxy, never directly from a server.
 
 ## Consumers
 
@@ -103,12 +98,6 @@ The packages that read what this repo produces:
 
 - **R:** `softballR`
 - **Python:** [`sportsdataverse.baseball (college_softball)`](https://github.com/sportsdataverse/sportsdataverse-py) — docs at <https://py.sportsdataverse.org>
-
-## Stage inventory
-
-Every numbered pipeline stage in `python/` (auto-listed; run subsets with the `scripts/*.sh` drivers by number or name):
-
-- `python/ncaa_softball_01_run.py`
 
 ## License
 

@@ -1,7 +1,7 @@
 name: tests
 
-# Offline suite (fetch_fn injected, real committed fixture). The softball/
-# payload tree is large; sparse-checkout the code only.
+# The capture and its tests live in sdv-py (sportsdataverse.scrape.ncaa.games). Here: does the launcher parse, and
+# is the captured data not ignored by git? The softball/ tree is large; check out the code only.
 on:
   push:
     branches: [main]
@@ -12,26 +12,14 @@ permissions:
   contents: read
 
 jobs:
-  pytest:
+  launcher:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
           sparse-checkout: |
-            python
-            tests
             scripts
-            pyproject.toml
-            uv.lock
+            .gitignore
           sparse-checkout-cone-mode: false
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v8.1.0
-        with:
-          python-version: '3.12'
-          cache-dependency-glob: uv.lock
-      - name: Install
-        run: uv sync --frozen --dev
-      - name: Tests
-        run: uv run pytest -q
-      - name: Lint
-        run: uv run ruff check python tests
+      - run: shellcheck scripts/*.sh
+      - run: "! git check-ignore softball/raw/2026/1.json.gz softball/pages/stats.ncaa.org/1.html.gz"
