@@ -128,8 +128,12 @@ Related repositories: [softballR](https://github.com/sportsdataverse/softballR) 
 
 ## **Maintainer setup**
 
-Install [sportsdataverse-py](https://github.com/sportsdataverse/sportsdataverse-py), and set `PY` if its Python is not the
-default one. `SHARD=0/4` runs one quarter of a season, so four runs can share the work.
+```sh
+pip install "sportsdataverse[all] @ git+https://github.com/sportsdataverse/sportsdataverse-py" patchright
+patchright install chromium
+```
+
+The capture drives a real browser, so it needs both lines. Set `PY` if that Python is not the default one. `SHARD=0/4` runs one quarter of a season, so four runs can share the work.
 
 ## **The SportsDataverse**
 
